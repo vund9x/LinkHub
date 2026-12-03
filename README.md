@@ -10,6 +10,7 @@ Bảng liên kết (bookmark) cá nhân chạy trong mạng LAN. Toàn bộ giao
 - Tìm kiếm tức thời, không phân biệt dấu tiếng Việt (`mang` khớp `mạng`), khớp cả tên danh mục.
 - Sắp xếp thủ công (kéo thả), mới nhất, xem nhiều, A → Z.
 - Đếm lượt truy cập và thời điểm truy cập gần nhất.
+- Hiển thị thời tiết hiện tại theo vị trí tùy chọn (dữ liệu Open-Meteo, không cần API key): mở **Cài đặt** ở sidebar hoặc bấm chip thời tiết trên thanh trên cùng để tìm thành phố, dùng vị trí hiện tại, bật/tắt hiển thị.
 - Tự động lấy tiêu đề và mô tả từ URL khi thêm liên kết.
 - Kiểm tra trạng thái các liên kết (HEAD, tự chuyển sang GET khi cần), hiển thị chấm xanh/đỏ trên biểu tượng.
 - Ba mức hiển thị thẻ: **Mặc định**, **Gọn**, **Nhỏ**; lựa chọn được ghi nhớ.
@@ -29,6 +30,7 @@ Bảng liên kết (bookmark) cá nhân chạy trong mạng LAN. Toàn bộ giao
 
 - Go 1.27 trở lên.
 - Không dùng thư viện ngoài; chỉ cần Go standard library.
+- Cần kết nối Internet cho tính năng thời tiết (gọi tới geocoding-api.open-meteo.com và api.open-meteo.com); các tính năng khác chạy hoàn toàn cục bộ.
 
 ## Cài đặt và chạy
 
@@ -78,6 +80,7 @@ Ví dụ chỉ cho phép truy cập từ chính máy:
 - Mỗi lần ghi, ứng dụng ghi file tạm rồi đổi tên để tránh mất dữ liệu khi ghi dở.
 - Định dạng phiên bản 2: danh mục được lưu riêng trong `categories`, mỗi liên kết tham chiếu bằng `categoryIds`. File phiên bản 1 (trường `category` dạng chuỗi) được tự động chuyển đổi khi khởi động và khi nhập dữ liệu.
 - Xóa danh mục chỉ gỡ danh mục khỏi các liên kết, không xóa liên kết.
+- Cấu hình thời tiết được lưu trong trường `settings.weather` cùng tệp dữ liệu, dùng chung cho mọi máy truy cập.
 - Sao lưu: dùng nút tải xuống trong sidebar hoặc gọi `GET /api/export`.
 - Khôi phục: dùng nút tải lên trong sidebar (chế độ **merge**) hoặc gọi `POST /api/import?mode=replace` để thay thế toàn bộ.
 
@@ -120,6 +123,10 @@ Ví dụ dữ liệu (rút gọn):
 | `POST` | `/api/import` | Nhập JSON; thêm `?mode=replace` để thay thế toàn bộ |
 | `GET` | `/api/metadata?url=...` | Lấy tiêu đề/mô tả của trang |
 | `POST` | `/api/check` | Kiểm tra trạng thái, body `{"urls": ["..."]}` (tối đa 100 URL) |
+| `GET` | `/api/settings` | Cấu hình chung, hiện gồm `weather` |
+| `PUT` | `/api/settings` | Lưu cấu hình, body `{"weather": {"enabled": true, "location": "Đà Nẵng, Việt Nam", "latitude": 16.0678, "longitude": 108.2208}}` |
+| `GET` | `/api/weather` | Thời tiết hiện tại theo vị trí đã lưu (cache 10 phút) |
+| `GET` | `/api/weather/search?q=...` | Tìm vị trí, trả danh sách gợi ý kèm tọa độ |
 
 Ví dụ:
 
@@ -157,6 +164,7 @@ Link-Dashboard/
 │   │   ├── server.go            # Server, routes, phục vụ SPA
 │   │   ├── handlers.go          # CRUD liên kết/danh mục, visit, reorder, import/export
 │   │   ├── metadata.go          # Lấy tiêu đề/mô tả từ URL
+│   │   ├── weather.go           # Cấu hình, tìm vị trí và thời tiết (Open-Meteo)
 │   │   ├── probe.go             # Kiểm tra trạng thái liên kết
 │   │   ├── helpers.go           # Chuẩn hóa URL, JSON helpers
 │   │   └── middleware.go        # Logging, panic recovery

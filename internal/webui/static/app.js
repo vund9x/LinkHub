@@ -27,6 +27,20 @@ const els = {
   toasts: $('#toasts'),
   greeting: $('#greeting'),
   today: $('#today'),
+  weatherChip: $('#weatherChip'),
+  weatherIcon: $('#weatherIcon'),
+  weatherTemp: $('#weatherTemp'),
+  weatherSub: $('#weatherSub'),
+  settingsBtn: $('#settingsBtn'),
+  settingsDialog: $('#settingsDialog'),
+  wEnabled: $('#wEnabled'),
+  locInput: $('#locInput'),
+  locResults: $('#locResults'),
+  locSelected: $('#locSelected'),
+  locName: $('#locName'),
+  locMeta: $('#locMeta'),
+  locClearBtn: $('#locClearBtn'),
+  locGeoBtn: $('#locGeoBtn'),
   editDialog: $('#editDialog'),
   linkForm: $('#linkForm'),
   dialogTitle: $('#dialogTitle'),
@@ -68,6 +82,9 @@ const state = {
   sort: SORTS.includes(localStorage.getItem('lh-sort') || '') ? localStorage.getItem('lh-sort') : 'manual',
   density: DENSITIES.includes(localStorage.getItem('lh-density') || '') ? localStorage.getItem('lh-density') : 'default',
   health: {},
+  settings: { weather: { enabled: false, location: '', latitude: 0, longitude: 0 } },
+  weather: null,
+  weatherError: '',
 };
 
 /* ---------- Helpers ---------- */
@@ -205,6 +222,288 @@ function setGreeting() {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   }).format(now);
   els.today.textContent = dateText.charAt(0).toUpperCase() + dateText.slice(1);
+}
+
+/* ---------- Weather ---------- */
+const WEATHER_INFO = {
+  0: ['Trời quang', 'sun', 'clear'],
+  1: ['Ít mây', 'sun', 'clear'],
+  2: ['Có mây', 'cloud-sun', 'cloud'],
+  3: ['Nhiều mây', 'cloud', 'cloud'],
+  45: ['Sương mù', 'cloud-fog', 'fog'],
+  48: ['Sương mù', 'cloud-fog', 'fog'],
+  51: ['Mưa phùn nhẹ', 'cloud-rain', 'rain'],
+  53: ['Mưa phùn', 'cloud-rain', 'rain'],
+  55: ['Mưa phùn nặng', 'cloud-rain', 'rain'],
+  56: ['Mưa phùn đóng băng', 'cloud-rain', 'rain'],
+  57: ['Mưa phùn đóng băng', 'cloud-rain', 'rain'],
+  61: ['Mưa nhỏ', 'cloud-rain', 'rain'],
+  63: ['Mưa vừa', 'cloud-rain', 'rain'],
+  65: ['Mưa to', 'cloud-rain', 'rain'],
+  66: ['Mưa đóng băng', 'cloud-rain', 'rain'],
+  67: ['Mưa đóng băng', 'cloud-rain', 'rain'],
+  71: ['Tuyết nhẹ', 'cloud-snow', 'snow'],
+  73: ['Tuyết vừa', 'cloud-snow', 'snow'],
+  75: ['Tuyết dày', 'cloud-snow', 'snow'],
+  77: ['Hạt tuyết', 'cloud-snow', 'snow'],
+  80: ['Mưa rào nhẹ', 'cloud-rain', 'rain'],
+  81: ['Mưa rào', 'cloud-rain', 'rain'],
+  82: ['Mưa rào lớn', 'cloud-rain', 'rain'],
+  85: ['Mưa tuyết', 'cloud-snow', 'snow'],
+  86: ['Mưa tuyết nặng', 'cloud-snow', 'snow'],
+  95: ['Giông bão', 'cloud-bolt', 'storm'],
+  96: ['Giông kèm mưa đá', 'cloud-bolt', 'storm'],
+  99: ['Giông kèm mưa đá', 'cloud-bolt', 'storm'],
+};
+
+function weatherInfo(code, isDay) {
+  const info = WEATHER_INFO[code] || ['Thời tiết', 'cloud', 'cloud'];
+  let icon = info[1];
+  if (!isDay && (icon === 'sun' || icon === 'cloud-sun')) icon = code === 0 || code === 1 ? 'moon' : 'cloud';
+  return { label: info[0], icon, kind: info[2] };
+}
+
+const weatherConfigured = () => {
+  const w = state.settings.weather;
+  return !!(w && w.enabled && w.location);
+};
+
+const cityShort = (name) => String(name || '').split(',')[0].trim();
+const degree = (value) => (typeof value === 'number' ? Math.round(value) + '°' : '--°');
+
+function renderWeatherChip() {
+  const chip = els.weatherChip;
+  if (!weatherConfigured()) {
+    chip.hidden = true;
+    chip.classList.remove('loading');
+    return;
+  }
+  chip.hidden = false;
+
+  if (!state.weather) {
+    chip.classList.add('loading');
+    els.weatherTemp.textContent = '--°';
+    els.weatherSub.textContent = cityShort(state.settings.weather.location) || 'Đang tải';
+    chip.title = state.weatherError ? 'Không tải được thời tiết: ' + state.weatherError : 'Đang tải thời tiết…';
+    return;
+  }
+
+  const now = state.weather.current || {};
+  const info = weatherInfo(now.code, now.isDay);
+  chip.classList.remove('loading');
+  chip.classList.remove('k-clear', 'k-cloud', 'k-rain', 'k-snow', 'k-fog', 'k-storm');
+  chip.classList.add('k-' + info.kind);
+  chip.classList.toggle('stale', !!state.weatherError);
+  els.weatherIcon.setAttribute('href', '#i-' + info.icon);
+  els.weatherTemp.textContent = degree(now.temp);
+  els.weatherSub.textContent = info.label + ' · ' + cityShort(state.weather.location);
+
+  const day = state.weather.day || {};
+  const observed = String(state.weather.observedAt || '');
+  const time = observed.includes('T') ? observed.split('T')[1].slice(0, 5) : '';
+  chip.title = [
+    info.label + ' · ' + cityShort(state.weather.location),
+    'Cảm giác ' + degree(now.feels),
+    'Cao ' + degree(day.max) + ' / Thấp ' + degree(day.min),
+    now.humidity != null ? 'Độ ẩm ' + Math.round(now.humidity) + '%' : '',
+    now.wind != null ? 'Gió ' + Math.round(now.wind) + ' km/h' : '',
+    time ? 'Cập nhật ' + time : '',
+  ].filter(Boolean).join('\n');
+  chip.setAttribute('aria-label', 'Thời tiết ' + cityShort(state.weather.location) + ': ' +
+    info.label + ' ' + degree(now.temp) + '. Bấm để mở cài đặt.');
+}
+
+let weatherFetchedAt = 0;
+
+async function refreshWeather() {
+  if (!weatherConfigured()) {
+    state.weather = null;
+    state.weatherError = '';
+    renderWeatherChip();
+    return;
+  }
+  try {
+    state.weather = await api('/api/weather');
+    state.weatherError = '';
+    weatherFetchedAt = Date.now();
+  } catch (err) {
+    state.weatherError = err.message;
+  }
+  renderWeatherChip();
+  renderSelectedLocation();
+}
+
+async function loadSettings() {
+  try {
+    const data = await api('/api/settings');
+    if (data && data.weather) state.settings = data;
+  } catch {}
+  if (!state.settings.weather) state.settings.weather = { enabled: false, location: '', latitude: 0, longitude: 0 };
+  renderWeatherChip();
+  refreshWeather();
+}
+
+async function saveWeatherSettings(patch, { quiet = false } = {}) {
+  try {
+    const next = { ...state.settings.weather, ...patch };
+    state.settings = await api('/api/settings', { method: 'PUT', body: { weather: next } });
+    renderWeatherChip();
+    renderSelectedLocation();
+    if (!quiet) toast('Đã lưu cài đặt thời tiết', 'info');
+    await refreshWeather();
+    return true;
+  } catch (err) {
+    toast(err.message, 'error');
+    return false;
+  }
+}
+
+function renderSelectedLocation() {
+  const w = state.settings.weather;
+  const has = !!(w && w.location);
+  els.locSelected.hidden = !has;
+  if (!has) return;
+
+  els.locName.textContent = w.location;
+  const parts = [];
+  if (state.weather && state.weather.current) {
+    const info = weatherInfo(state.weather.current.code, state.weather.current.isDay);
+    parts.push(info.label + ' ' + degree(state.weather.current.temp));
+  }
+  if (typeof w.latitude === 'number' && typeof w.longitude === 'number') {
+    parts.push(w.latitude.toFixed(2) + ', ' + w.longitude.toFixed(2));
+  }
+  if (!w.enabled) parts.push('Đang tắt');
+  els.locMeta.textContent = parts.join(' · ');
+}
+
+function openSettings() {
+  els.wEnabled.checked = !!(state.settings.weather.enabled && state.settings.weather.location);
+  els.locInput.value = '';
+  hideLocResults();
+  renderSelectedLocation();
+  els.settingsDialog.showModal();
+  if (!state.settings.weather.location) setTimeout(() => els.locInput.focus(), 80);
+}
+
+let locTimer = null;
+let locSeq = 0;
+let locItems = [];
+let locActive = -1;
+
+function hideLocResults() {
+  clearTimeout(locTimer);
+  locItems = [];
+  locActive = -1;
+  els.locResults.hidden = true;
+  els.locResults.replaceChildren();
+  els.locInput.setAttribute('aria-expanded', 'false');
+}
+
+function showLocMessage(text) {
+  els.locResults.replaceChildren();
+  const p = document.createElement('p');
+  p.className = 'loc-empty';
+  p.textContent = text;
+  els.locResults.append(p);
+  els.locResults.hidden = false;
+  els.locInput.setAttribute('aria-expanded', 'true');
+}
+
+function renderLocResults() {
+  els.locResults.replaceChildren();
+  if (!locItems.length) {
+    showLocMessage('Không tìm thấy vị trí phù hợp.');
+    return;
+  }
+  locItems.forEach((item, index) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'loc-item' + (index === locActive ? ' active' : '');
+    btn.setAttribute('role', 'option');
+
+    const pin = document.createElement('span');
+    pin.className = 'loc-item-pin';
+    pin.innerHTML = '<svg class="ic"><use href="#i-pin"/></svg>';
+
+    const text = document.createElement('span');
+    text.className = 'loc-item-text';
+    const b = document.createElement('b');
+    b.textContent = item.name || item.label;
+    const small = document.createElement('small');
+    small.textContent = [item.admin, item.country].filter(Boolean).join(', ') || item.timezone || '';
+    text.append(b, small);
+
+    btn.append(pin, text);
+    btn.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      selectLocation(item);
+    });
+    els.locResults.append(btn);
+  });
+  els.locResults.hidden = false;
+  els.locInput.setAttribute('aria-expanded', 'true');
+}
+
+async function searchLocations(query) {
+  const seq = ++locSeq;
+  showLocMessage('Đang tìm…');
+  try {
+    const items = await api('/api/weather/search?q=' + encodeURIComponent(query));
+    if (seq !== locSeq) return;
+    locItems = Array.isArray(items) ? items : [];
+    locActive = -1;
+    renderLocResults();
+  } catch (err) {
+    if (seq !== locSeq) return;
+    locItems = [];
+    showLocMessage(err.message);
+  }
+}
+
+async function selectLocation(item) {
+  const ok = await saveWeatherSettings({
+    enabled: true,
+    location: item.label,
+    latitude: item.latitude,
+    longitude: item.longitude,
+  }, { quiet: true });
+  if (!ok) return;
+  els.wEnabled.checked = true;
+  els.locInput.value = '';
+  hideLocResults();
+  toast('Đã đặt vị trí: ' + item.label, 'success');
+}
+
+function useCurrentLocation() {
+  if (!navigator.geolocation) {
+    toast('Trình duyệt không hỗ trợ định vị', 'error');
+    return;
+  }
+  if (!window.isSecureContext) {
+    toast('Định vị cần HTTPS hoặc mở qua localhost', 'error');
+    return;
+  }
+  els.locGeoBtn.classList.add('loading');
+  els.locGeoBtn.disabled = true;
+  navigator.geolocation.getCurrentPosition(async (pos) => {
+    const ok = await saveWeatherSettings({
+      enabled: true,
+      location: 'Vị trí của tôi',
+      latitude: pos.coords.latitude,
+      longitude: pos.coords.longitude,
+    }, { quiet: true });
+    els.locGeoBtn.classList.remove('loading');
+    els.locGeoBtn.disabled = false;
+    if (ok) {
+      els.wEnabled.checked = true;
+      toast('Đã dùng vị trí hiện tại', 'success');
+    }
+  }, (err) => {
+    els.locGeoBtn.classList.remove('loading');
+    els.locGeoBtn.disabled = false;
+    toast(err.code === 1 ? 'Bạn đã từ chối quyền truy cập vị trí' : 'Không thể lấy vị trí hiện tại', 'error');
+  }, { timeout: 12000 });
 }
 
 /* ---------- Data helpers ---------- */
@@ -1263,6 +1562,58 @@ function bindEvents() {
     applyThemeUI(next);
   });
 
+  els.settingsBtn.addEventListener('click', openSettings);
+  els.weatherChip.addEventListener('click', openSettings);
+  els.settingsDialog.addEventListener('click', (event) => {
+    if (event.target === els.settingsDialog) els.settingsDialog.close();
+  });
+  els.settingsDialog.addEventListener('close', hideLocResults);
+
+  els.wEnabled.addEventListener('change', async () => {
+    const on = els.wEnabled.checked;
+    if (on && !state.settings.weather.location) {
+      els.wEnabled.checked = false;
+      toast('Hãy chọn vị trí trước khi bật thời tiết', 'info');
+      els.locInput.focus();
+      return;
+    }
+    const ok = await saveWeatherSettings({ enabled: on }, { quiet: true });
+    if (ok) toast(on ? 'Đã bật hiển thị thời tiết' : 'Đã tắt hiển thị thời tiết', 'info');
+    else els.wEnabled.checked = !on;
+  });
+
+  els.locInput.addEventListener('input', () => {
+    clearTimeout(locTimer);
+    const query = els.locInput.value.trim();
+    if (query.length < 2) {
+      hideLocResults();
+      return;
+    }
+    locTimer = setTimeout(() => searchLocations(query), 280);
+  });
+  els.locInput.addEventListener('keydown', (event) => {
+    if (els.locResults.hidden || !locItems.length) return;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      locActive = (locActive + (event.key === 'ArrowDown' ? 1 : -1) + locItems.length) % locItems.length;
+      renderLocResults();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      selectLocation(locItems[Math.max(0, locActive)]);
+    }
+  });
+  els.locGeoBtn.addEventListener('click', useCurrentLocation);
+  els.locClearBtn.addEventListener('click', async () => {
+    const ok = await saveWeatherSettings({
+      enabled: false, location: '', latitude: 0, longitude: 0,
+    }, { quiet: true });
+    if (!ok) return;
+    els.wEnabled.checked = false;
+    toast('Đã xóa vị trí thời tiết', 'info');
+  });
+
   els.checkBtn.addEventListener('click', checkLinks);
 
   els.exportBtn.addEventListener('click', () => {
@@ -1381,7 +1732,7 @@ function bindEvents() {
     }
 
     const typing = event.target.closest('input, textarea, select, [contenteditable="true"]');
-    const modalOpen = els.editDialog.open || els.confirmDialog.open || els.catDialog.open;
+    const modalOpen = els.editDialog.open || els.confirmDialog.open || els.catDialog.open || els.settingsDialog.open;
 
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -1413,12 +1764,18 @@ async function init() {
   els.sortSelect.value = state.sort;
   bindEvents();
 
+  setInterval(refreshWeather, 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && Date.now() - weatherFetchedAt > 10 * 60 * 1000) refreshWeather();
+  });
+
   try {
     await refresh();
   } catch (err) {
     render();
     toast('Không thể tải dữ liệu: ' + err.message, 'error');
   }
+  loadSettings();
 }
 
 init();

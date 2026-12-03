@@ -45,6 +45,15 @@
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0l-7-7a2 2 0 01-.6-1.4V4a1 1 0 011-1h8.2a2 2 0 011.4.6l7 7a2 2 0 010 2.8z"/><circle cx="7.5" cy="7.5" r="1.2"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.4-6-10a6 6 0 1112 0c0 4.6-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></symbol>
+  <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7.5 18h9a3.5 3.5 0 00.5-6.97A5.5 5.5 0 006.6 10 3.9 3.9 0 007.5 18z"/></symbol>
+  <symbol id="i-cloud-sun" viewBox="0 0 24 24"><circle cx="8" cy="7.5" r="2.7"/><path d="M8 2v1.3M8 11.7v1.3M2 7.5h1.3M12.7 7.5H14M3.8 3.3l.9.9M11.3 10.8l.9.9M3.8 11.7l.9-.9M11.3 4.2l.9-.9"/><path d="M10.8 19h5.7a3 3 0 00.4-5.98A4.6 4.6 0 007.3 12 3.3 3.3 0 007.8 19h3z"/></symbol>
+  <symbol id="i-cloud-rain" viewBox="0 0 24 24"><path d="M7 15.5h9a3.2 3.2 0 00.4-6.38A5.2 5.2 0 006.4 9 3.6 3.6 0 007 15.5z"/><path d="M8 18.5l-.7 2M12 18.5l-.7 2M16 18.5l-.7 2"/></symbol>
+  <symbol id="i-cloud-snow" viewBox="0 0 24 24"><path d="M7 15.5h9a3.2 3.2 0 00.4-6.38A5.2 5.2 0 006.4 9 3.6 3.6 0 007 15.5z"/><path d="M8 19.5h.01M12 20.5h.01M16 19.5h.01"/></symbol>
+  <symbol id="i-cloud-fog" viewBox="0 0 24 24"><path d="M7 14.5h9a3.2 3.2 0 00.4-6.38A5.2 5.2 0 006.4 8 3.6 3.6 0 007 14.5z"/><path d="M6 18h12M8 21h8"/></symbol>
+  <symbol id="i-cloud-bolt" viewBox="0 0 24 24"><path d="M7 14.5h9a3.2 3.2 0 00.4-6.38A5.2 5.2 0 006.4 8 3.6 3.6 0 007 14.5z"/><path d="M12.5 16l-2.2 4h2.6l-1.4 3"/></symbol>
 </svg>
 
 <div class="app">
@@ -90,6 +99,9 @@
     </nav>
 
     <div class="sidebar-foot">
+      <button class="icon-btn" type="button" id="settingsBtn" title="Cài đặt" aria-label="Cài đặt">
+        <svg class="ic"><use href="#i-gear"/></svg>
+      </button>
       <button class="icon-btn" type="button" id="themeBtn" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện">
         <svg class="ic"><use href="#i-moon"/></svg>
       </button>
@@ -105,9 +117,19 @@
 
   <main class="main">
     <header class="topbar">
-      <div class="hello">
-        <h1 id="greeting">Xin chào</h1>
-        <p id="today">Hôm nay</p>
+      <div class="hello-group">
+        <div class="hello">
+          <h1 id="greeting">Xin chào</h1>
+          <p id="today">Hôm nay</p>
+        </div>
+
+        <button class="weather" id="weatherChip" type="button" hidden aria-label="Thời tiết — mở cài đặt">
+          <span class="weather-icon"><svg class="ic"><use id="weatherIcon" href="#i-cloud-sun"/></svg></span>
+          <span class="weather-body">
+            <span class="weather-temp" id="weatherTemp">--°</span>
+            <span class="weather-sub" id="weatherSub"></span>
+          </span>
+        </button>
       </div>
 
       <div class="search">
@@ -291,6 +313,56 @@
     <p class="cat-empty" id="catEmpty" hidden>Chưa có danh mục nào. Tạo danh mục đầu tiên ở ô phía trên.</p>
 
     <p class="cat-tip">Mẹo: sau khi xóa danh mục, các liên kết bên trong vẫn được giữ lại.</p>
+
+    <footer class="dialog-foot">
+      <button class="btn" type="button" data-close>Đóng</button>
+    </footer>
+  </div>
+</dialog>
+
+<dialog id="settingsDialog" class="dialog dialog-settings">
+  <div class="settings">
+    <header class="dialog-head">
+      <div>
+        <h2>Cài đặt</h2>
+        <p class="dialog-sub">Chọn vị trí để hiển thị thời tiết trên thanh trên cùng.</p>
+      </div>
+      <button class="icon-btn" type="button" data-close aria-label="Đóng">
+        <svg class="ic"><use href="#i-x"/></svg>
+      </button>
+    </header>
+
+    <label class="check">
+      <input type="checkbox" id="wEnabled">
+      <span class="check-box"><svg class="ic"><use href="#i-check"/></svg></span>
+      <span class="check-text">
+        <b>Hiển thị thời tiết</b>
+        <small>Nhiệt độ và điều kiện hiện tại</small>
+      </span>
+    </label>
+
+    <div class="field">
+      <span class="field-label">Vị trí</span>
+      <div class="loc-row">
+        <input id="locInput" type="text" maxlength="80" placeholder="Tìm thành phố, ví dụ: Đà Nẵng" autocomplete="off" spellcheck="false" aria-label="Tìm vị trí" aria-controls="locResults" role="combobox" aria-expanded="false">
+        <button class="btn btn-sm" type="button" id="locGeoBtn" title="Dùng vị trí hiện tại">
+          <svg class="ic"><use href="#i-locate"/></svg>
+          <span>Định vị</span>
+        </button>
+      </div>
+      <div class="loc-results" id="locResults" role="listbox" aria-label="Kết quả tìm vị trí" hidden></div>
+      <div class="loc-selected" id="locSelected" hidden>
+        <span class="loc-pin"><svg class="ic"><use href="#i-pin"/></svg></span>
+        <span class="loc-text">
+          <b id="locName"></b>
+          <small id="locMeta"></small>
+        </span>
+        <button class="icon-btn" type="button" id="locClearBtn" title="Xóa vị trí" aria-label="Xóa vị trí">
+          <svg class="ic"><use href="#i-x"/></svg>
+        </button>
+      </div>
+      <span class="field-hint">Dữ liệu từ Open-Meteo, tự cập nhật mỗi 15 phút. Cần kết nối Internet.</span>
+    </div>
 
     <footer class="dialog-foot">
       <button class="btn" type="button" data-close>Đóng</button>

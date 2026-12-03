@@ -4,6 +4,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"linkhub/internal/store"
@@ -14,6 +15,9 @@ import (
 type Server struct {
 	store  *store.Store
 	client *http.Client
+
+	weatherMu    sync.Mutex
+	weatherCache map[string]weatherCacheEntry
 }
 
 func New(st *store.Store) *Server {
@@ -22,6 +26,7 @@ func New(st *store.Store) *Server {
 		client: &http.Client{
 			Timeout: 6 * time.Second,
 		},
+		weatherCache: make(map[string]weatherCacheEntry),
 	}
 }
 
@@ -51,6 +56,10 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("POST /api/import", s.handleImport)
 	mux.HandleFunc("GET /api/metadata", s.handleMetadata)
 	mux.HandleFunc("POST /api/check", s.handleCheck)
+	mux.HandleFunc("GET /api/settings", s.handleGetSettings)
+	mux.HandleFunc("PUT /api/settings", s.handleUpdateSettings)
+	mux.HandleFunc("GET /api/weather", s.handleWeather)
+	mux.HandleFunc("GET /api/weather/search", s.handleWeatherSearch)
 
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(staticFS)))
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

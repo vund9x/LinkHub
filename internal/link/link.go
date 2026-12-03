@@ -25,3 +25,16 @@ type Category struct {
 	Order     int       `json:"order"`
 	CreatedAt time.Time `json:"createdAt"`
 }
+
+// Settings là cấu hình chung, lưu cùng tệp dữ liệu.
+type Settings struct {
+	Weather WeatherSettings `json:"weather"`
+}
+
+// WeatherSettings cấu hình hiển thị thời tiết trên thanh trên cùng.
+type WeatherSettings struct {
+	Enabled   bool    `json:"enabled"`
+	Location  string  `json:"location"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}

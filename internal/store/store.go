@@ -27,6 +27,7 @@ type ImportLink struct {
 
 type dbFile struct {
 	Version    int             `json:"version"`
+	Settings   link.Settings   `json:"settings"`
 	Categories []link.Category `json:"categories"`
 	Links      []ImportLink    `json:"links"`
 }
@@ -37,6 +38,7 @@ type Store struct {
 	path       string
 	links      []link.Link
 	categories []link.Category
+	settings   link.Settings
 }
 
 // New nạp dữ liệu từ path; tạo thư mục và dữ liệu mẫu nếu file chưa tồn tại.
@@ -73,6 +75,7 @@ func New(path string) (*Store, error) {
 		s.links[i] = db.Links[i].Link
 	}
 	s.categories = db.Categories
+	s.settings = db.Settings
 
 	changed := s.normalize(db.Links)
 	if db.Version != 2 {
@@ -254,6 +257,27 @@ func (s *Store) List() []link.Link {
 		return out[i].CreatedAt.Before(out[j].CreatedAt)
 	})
 	return out
+}
+
+// Settings trả về bản sao cấu hình chung.
+func (s *Store) Settings() link.Settings {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.settings
+}
+
+// UpdateSettings ghi cấu hình mới và hoàn tác nếu lưu file thất bại.
+func (s *Store) UpdateSettings(next link.Settings) (link.Settings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	old := s.settings
+	s.settings = next
+	if err := s.saveLocked(); err != nil {
+		s.settings = old
+		return old, err
+	}
+	return s.settings, nil
 }
 
 // Categories trả về bản sao danh mục đã sắp xếp theo thứ tự hiển thị.
@@ -670,6 +694,7 @@ func (s *Store) filterCategoryIDsLocked(ids []string) []string {
 func (s *Store) saveLocked() error {
 	db := dbFile{
 		Version:    2,
+		Settings:   s.settings,
 		Categories: s.categories,
 		Links:      make([]ImportLink, len(s.links)),
 	}
