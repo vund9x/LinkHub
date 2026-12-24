@@ -116,10 +116,42 @@ function hueOf(text) {
   return hash;
 }
 
-function faviconOf(rawURL) {
+function isIPHost(host) {
+  const h = String(host || '').replace(/^\[|\]$/g, '');
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true;
+  return h.includes(':') && /^[0-9a-f:.]+$/i.test(h);
+}
+
+function needsServerFavicon(host) {
+  const h = String(host || '').replace(/^\[|\]$/g, '').toLowerCase();
+  return isIPHost(host) || h === 'localhost' || h.endsWith('.local') || !h.includes('.');
+}
+
+function faviconProxyOf(rawURL) {
+  return rawURL ? '/api/favicon?url=' + encodeURIComponent(rawURL) : '';
+}
+
+function faviconSources(rawURL) {
   const host = hostOf(rawURL);
-  if (!host) return '';
-  return 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64';
+  if (!host) return { primary: '', fallback: '' };
+  const proxy = faviconProxyOf(rawURL);
+  if (needsServerFavicon(host)) {
+    return { primary: proxy, fallback: '' };
+  }
+  return {
+    primary: 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=64',
+    fallback: proxy,
+  };
+}
+
+function faviconError(img) {
+  const next = img.dataset.fallback;
+  if (next) {
+    img.dataset.fallback = '';
+    img.src = next;
+    return;
+  }
+  img.remove();
 }
 
 function relativeTime(iso) {
@@ -705,8 +737,13 @@ function iconHTML(link, initial) {
   if (link.icon) {
     return '<span class="emoji">' + esc(link.icon) + '</span>';
   }
+  const sources = faviconSources(link.url);
+  if (!sources.primary) {
+    return '<span class="letter">' + esc(initial) + '</span>';
+  }
+  const fallback = sources.fallback ? ' data-fallback="' + esc(sources.fallback) + '"' : '';
   return '<span class="letter">' + esc(initial) + '</span>' +
-    '<img src="' + esc(faviconOf(link.url)) + '" alt="" loading="lazy" onerror="this.remove()">';
+    '<img src="' + esc(sources.primary) + '"' + fallback + ' alt="" loading="lazy" onerror="faviconError(this)">';
 }
 
 function visitsTitle(link) {

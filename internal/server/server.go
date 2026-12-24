@@ -18,6 +18,10 @@ type Server struct {
 
 	weatherMu    sync.Mutex
 	weatherCache map[string]weatherCacheEntry
+
+	faviconMu     sync.Mutex
+	faviconCache  map[string]faviconEntry
+	faviconClient *http.Client
 }
 
 func New(st *store.Store) *Server {
@@ -26,7 +30,9 @@ func New(st *store.Store) *Server {
 		client: &http.Client{
 			Timeout: 6 * time.Second,
 		},
-		weatherCache: make(map[string]weatherCacheEntry),
+		weatherCache:  make(map[string]weatherCacheEntry),
+		faviconCache:  make(map[string]faviconEntry),
+		faviconClient: newFaviconClient(),
 	}
 }
 
@@ -55,6 +61,7 @@ func (s *Server) Handler() (http.Handler, error) {
 	mux.HandleFunc("GET /api/export", s.handleExport)
 	mux.HandleFunc("POST /api/import", s.handleImport)
 	mux.HandleFunc("GET /api/metadata", s.handleMetadata)
+	mux.HandleFunc("GET /api/favicon", s.handleFavicon)
 	mux.HandleFunc("POST /api/check", s.handleCheck)
 	mux.HandleFunc("GET /api/settings", s.handleGetSettings)
 	mux.HandleFunc("PUT /api/settings", s.handleUpdateSettings)
