@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"net/url"
@@ -268,10 +269,12 @@ func (s *Server) getUpstreamJSON(ctx context.Context, endpoint string, params ur
 
 	resp, err := s.client.Do(req)
 	if err != nil {
+		log.Printf("Gọi upstream thất bại (%s): %v", endpoint, err)
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		log.Printf("Upstream trả về %d (%s)", resp.StatusCode, endpoint)
 		return fmt.Errorf("dịch vụ thời tiết trả về %d", resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(dst)

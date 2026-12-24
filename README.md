@@ -74,6 +74,47 @@ Ví dụ chỉ cho phép truy cập từ chính máy:
 ./bin/linkhub.exe -addr 127.0.0.1:8080
 ```
 
+## Triển khai bằng Docker trên Fedora Linux
+
+Không cần Dockerfile: build binary Linux từ Windows rồi copy binary và `docker-compose.yml` lên server. Container dùng ảnh `alpine:latest` và chạy trực tiếp binary được mount từ host.
+
+Build trên Windows (PowerShell):
+
+```powershell
+$env:GOOS="linux"; $env:GOARCH="amd64"; $env:CGO_ENABLED="0"
+go build -trimpath -ldflags="-s -w" -o linkhub ./cmd/linkhub
+```
+
+Copy lên server cùng `docker-compose.yml`:
+
+```bash
+scp linkhub docker-compose.yml user@server:/opt/linkhub/
+```
+
+Trên server (Fedora, có Docker Engine + Compose v2):
+
+```bash
+cd /opt/linkhub
+chmod +x linkhub
+mkdir -p data
+cp /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem ./ca-certificates.crt
+
+docker compose up -d
+docker compose logs -f linkhub
+```
+
+Truy cập `http://localhost:8080` (hoặc `http://<IP-máy>:8080` trong LAN).
+
+- Container dùng `network_mode: host` để gọi được IP LAN (`192.168.0.x`) và dịch vụ trên host (kể cả `127.0.0.1`) khi lấy tiêu đề/mô tả, icon và kiểm tra trạng thái link. Cổng mặc định `8888`, đổi bằng `LINKHUB_PORT` hoặc sửa `-addr` trong `entrypoint`; `ports` không dùng với host network.
+- Trên Fedora nếu chạy `docker compose` nhưng thấy thông báo `Executing external compose provider "/usr/bin/podman-compose"` thì hệ thống đang dùng **rootless Podman** (gói `podman-docker`), không phải Docker Engine. Với rootless Podman, mạng bridge mặc định (pasta/slirp4netns) không truy cập được IP host/LAN theo cách thông thường, nên `network_mode: host` là cách đơn giản nhất; container vẫn chạy dưới quyền user thường (không phải root).
+- File hệ thống của container ở chế độ chỉ đọc (`read_only: true`), chỉ thư mục `./data` ghi được; `cap_drop: ALL` và `no-new-privileges`.
+- Dữ liệu lưu tại `./data/links.json` trên host. Mount dùng cờ `:Z` để tương thích SELinux của Fedora.
+- CA bundle của Fedora được copy vào `./ca-certificates.crt` và mount kèm nhãn `:Z` để các tính năng gọi HTTPS (thời tiết, lấy tiêu đề/mô tả URL) hoạt động; tránh lỗi SELinux `permission denied` khi mount trực tiếp file trong `/etc/pki`.
+- Binary phải đúng kiến trúc CPU của server (`GOARCH=amd64` cho hầu hết máy Fedora; dùng `arm64` nếu là ARM).
+- Mở cổng trên zone mặc định của firewalld để máy khác trong LAN truy cập được:
+  `sudo firewall-cmd --permanent --add-port=8888/tcp && sudo firewall-cmd --reload`
+- Ứng dụng không có đăng nhập, chỉ nên dùng trong LAN tin cậy; giới hạn nguồn truy cập bằng firewalld/rich rule nếu cần.
+
 ## Dữ liệu và sao lưu
 
 - Dữ liệu nằm tại `data/links.json`, được tạo tự động cùng 5 liên kết mẫu trong lần chạy đầu tiên.

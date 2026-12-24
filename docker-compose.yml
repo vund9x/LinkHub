@@ -1,0 +1,42 @@
+# LinkHub - triển khai chỉ với binary đã build sẵn (GOOS=linux).
+# Trên server cần có: docker-compose.yml, file binary ./linkhub và thư mục ./data.
+# Build trên Windows (PowerShell):
+#   $env:GOOS="linux"; $env:GOARCH="amd64"; $env:CGO_ENABLED="0"
+#   go build -trimpath -ldflags="-s -w" -o linkhub ./cmd/linkhub
+#
+# Lưu ý: trên Fedora nếu `docker` thực chất là podman-docker (rootless Podman),
+# dùng network_mode: host để container gọi được IP LAN/IP host (192.168.0.200)
+# khi lấy tiêu đề, mô tả, icon và kiểm tra trạng thái liên kết.
+services:
+  linkhub:
+    image: alpine:latest
+    container_name: linkhub
+    restart: unless-stopped
+
+    # Dùng chung network namespace với host. Cổng do -addr quyết định,
+    # mặc định 8888, đổi bằng LINKHUB_PORT (với host network không dùng `ports`).
+    network_mode: host
+    entrypoint: ["/bin/sh", "-c", "exec /linkhub -addr :${LINKHUB_PORT:-8888} -data /data"]
+
+    volumes:
+      # Binary Go tĩnh, chỉ đọc. :Z gán nhãn SELinux cho bind mount (Fedora).
+      - ./linkhub:/linkhub:ro,Z
+      - ./data:/data:Z
+      # Alpine không có sẵn CA certs; copy bundle của Fedora vào thư mục project
+      # (`cp /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem ./ca-certificates.crt`)
+      # và mount kèm nhãn SELinux :Z để container đọc được.
+      - ./ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro,Z
+      - /etc/localtime:/etc/localtime:ro
+
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:${LINKHUB_PORT:-8888}/api/links"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
