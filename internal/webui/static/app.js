@@ -156,6 +156,26 @@ async function api(path, options = {}) {
   return type.includes('application/json') ? res.json() : res.text();
 }
 
+function raiseToasts() {
+  const box = els.toasts;
+  if (typeof box.showPopover !== 'function') return;
+  const open = box.matches(':popover-open');
+  const dialogOpen = !!document.querySelector('dialog[open]');
+  if (open && !dialogOpen) return;
+  try {
+    if (open) box.hidePopover();
+    box.showPopover();
+  } catch {}
+}
+
+function hideToastsIfEmpty() {
+  const box = els.toasts;
+  if (box.children.length || typeof box.hidePopover !== 'function') return;
+  try {
+    if (box.matches(':popover-open')) box.hidePopover();
+  } catch {}
+}
+
 function toast(message, type = 'success') {
   const node = document.createElement('div');
   node.className = 'toast ' + type;
@@ -165,9 +185,13 @@ function toast(message, type = 'success') {
   text.textContent = message;
   node.append(dot, text);
   els.toasts.append(node);
+  raiseToasts();
   setTimeout(() => {
     node.classList.add('out');
-    setTimeout(() => node.remove(), 240);
+    setTimeout(() => {
+      node.remove();
+      hideToastsIfEmpty();
+    }, 240);
   }, 3400);
 }
 
@@ -383,6 +407,7 @@ function openSettings() {
   hideLocResults();
   renderSelectedLocation();
   els.settingsDialog.showModal();
+  raiseToasts();
   if (!state.settings.weather.location) setTimeout(() => els.locInput.focus(), 80);
 }
 
@@ -897,6 +922,7 @@ function askConfirm(title, text, label = 'Xóa') {
   els.confirmText.textContent = text;
   els.okConfirm.textContent = label;
   els.confirmDialog.showModal();
+  raiseToasts();
   return new Promise((resolve) => {
     confirmResolver = resolve;
   });
@@ -1098,6 +1124,7 @@ function openEditor(link) {
   els.saveBtn.textContent = link ? 'Lưu thay đổi' : 'Lưu liên kết';
 
   els.editDialog.showModal();
+  raiseToasts();
   setTimeout(() => (link ? els.fTitle : els.fUrl).focus(), 60);
 }
 
@@ -1178,6 +1205,7 @@ function openCatManager() {
   els.catNameInput.value = '';
   renderCatManager();
   els.catDialog.showModal();
+  raiseToasts();
   setTimeout(() => els.catNameInput.focus(), 60);
 }
 
